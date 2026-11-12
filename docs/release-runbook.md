@@ -318,6 +318,20 @@ Details / dependencies:
 - Announcement of file name/location changes (#16). 👤
 
 ## Phase 6 — Deploy data services *(separate — likely in `operations`, tracked here)*
+- golr **staging** (pre-bless check of a build) — in `operations`, not here:
+  `ansible/update-golr-w-skyhook-forced-staging.yaml` (→ `amigo-golr-staging`,
+  dicer.lbl.gov, inventory `hosts.amigo`). Unlike the prod path it reads this
+  pipeline's **skyhook** tree directly
+  (`skyhook.geneontology.io/pipeline-from-goa/main/products/solr/golr-index-contents.tgz`,
+  the playbook's default), with no DOI. `-e index_sha256=<sha256>` is required
+  and has no default; compute it on fryer from
+  `/home/skyhook/pipeline-from-goa/main/products/solr/golr-index-contents.tgz`.
+  Rollback: `update-golr-rollback-staging.yaml`. The commented-out `Sanity II`
+  stage in the `Jenkinsfile` is the old pipeline's version of this step and is
+  not used. (Confirmed against operations `63b2cf9`, 2026-11-12.) 🔧
+  - The index is built in `Produce derivatives (*)`. After a Restart-from-Stage
+    at a later stage, the tarball on skyhook is still the one from the earlier
+    build in the chain; check its `Last-Modified` before computing the sha.
 - golr prod — `update-golr.yaml -e target_host=amigo-golr-production` (→ grill.lbl.gov). 🔧
   - Reads input over HTTP from `current.geneontology.org/products/solr/` + the DOI JSON,
     so it works unchanged once Phase 5 lands those.

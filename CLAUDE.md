@@ -258,6 +258,24 @@ a tool buffer. Instead:
 2. Then analyze locally with tail, grep, etc.
 3. Clean up the file when done.
 
+### Confirming that a run went through
+
+`lastBuild` reporting `SUCCESS` does not mean one build produced the whole
+tree. A Restart-from-Stage build skips every earlier stage, so those products
+come from the earlier builds in the restart chain (2026-11-12: #100 succeeded
+as a restart of #99 ← #98 ← #97, and only #97 ran ontology, annotations and
+derivatives). To check:
+
+- Causes name the chain:
+  `curl -n -sS -g "$BASE/job/pipeline-from-goa/job/main/NNN/api/json?tree=result,building,actions[causes[shortDescription]]"`
+  shows `Restarted from build #M, stage <name>`. Follow it back to the build
+  started by `Branch indexing`.
+- Stage list: `wfapi/describe` is not available on this Jenkins (404,
+  2026-11-12). Download the console log (above) and
+  `grep -nE '^\[Pipeline\] \{ \(|skipped due to this build restarting'`.
+- Then check the products on skyhook, including `Last-Modified` on the ones
+  that matter, since a skipped stage's output keeps the earlier build's date.
+
 ### In-container scripts
 
 In-container shell work lives in `scripts/*.sh`, NOT inline in the
