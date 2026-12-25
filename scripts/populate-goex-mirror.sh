@@ -32,6 +32,8 @@ EBI_BASE='https://ftp.ebi.ac.uk/pub/contrib/goa/goex/current'
 LOCAL_BASE='/tmp/goex-mirror-staging'
 S3_BASE='s3://go-mirror/goex/current'
 DOWNLOAD_ATTEMPTS=5
+WGET_TRIES=10
+WGET_WAITRETRY_SECONDS=15
 DOWNLOAD_BACKOFF_SECONDS=60
 SANITY_MIN_CANONICAL_GAFS=100
 
@@ -84,7 +86,9 @@ chown -R jenkins:jenkins "$LOCAL_BASE"
 # Mirror one EBI subdirectory to a local staging directory using
 # wget. --timestamping skips files that haven't changed; -nc avoids
 # clobbering on retries; -nd flattens into the target so layout is
-# controlled by --directory-prefix.
+# controlled by --directory-prefix. EBI refuses a share of
+# connections, and wget gives up on a refused connection at once
+# unless told to retry it; one missed file fails the attempt.
 mirror_subdir() {
     local sub="$1"
     local target="${LOCAL_BASE}/${sub}"
@@ -96,7 +100,7 @@ mirror_subdir() {
     local n
     for n in $(seq 1 "$DOWNLOAD_ATTEMPTS"); do
         echo "=== Mirror ${sub} attempt ${n} of ${DOWNLOAD_ATTEMPTS} ==="
-        if su jenkins -c "wget --quiet --tries=3 --timestamping --recursive --level=1 --no-parent --no-directories --no-host-directories --execute robots=off --reject 'index.html*,robots.txt' --directory-prefix='${target}' '${url}'"; then
+        if su jenkins -c "wget --no-verbose --tries=${WGET_TRIES} --retry-connrefused --waitretry=${WGET_WAITRETRY_SECONDS} --timestamping --recursive --level=1 --no-parent --no-directories --no-host-directories --execute robots=off --reject 'index.html*,robots.txt' --directory-prefix='${target}' '${url}'"; then
             echo "Mirror ${sub} succeeded on attempt ${n}."
             return 0
         fi
