@@ -258,12 +258,16 @@ pipeline {
 	stage('Ontology download') {
 	    steps {
 		script {
-		    try {
-			// Get the ontology.
-			sh 'wget --wait 5 --recursive --no-parent --no-host-directories --execute robots=off --span-hosts=off --user-agent="GOC Pipeline" --debug --reject="index.html*,*.tmp,README*,*.html,*.htm,robots.txt,Makefile*,*wikipedia*" https://ftp.ebi.ac.uk/pub/contrib/goa/goex/current/ontology/'
-		    } catch (exception) {
-			echo "There has been a recursion/download failure; accepting that this was likely fine, but check contents."
-		    }
+		    // Get the ontology. EBI refuses a share of connections,
+		    // and wget drops a refused file at once unless told to
+		    // retry it. wget's exit status is not a guide here (files
+		    // in imports/ yield links that 404), so the log and the
+		    // files are checked instead.
+		    sh 'wget --wait 5 --tries=40 --retry-connrefused --waitretry=30 --recursive --no-parent --no-host-directories --execute robots=off --span-hosts=off --user-agent="GOC Pipeline" --debug --reject="index.html*,*.tmp,README*,*.html,*.htm,robots.txt,Makefile*,*wikipedia*" https://ftp.ebi.ac.uk/pub/contrib/goa/goex/current/ontology/ 2>&1 | tee wget-ontology.log'
+		    // A file that wget did not get.
+		    sh 'if grep -E "Giving up|Unable to establish SSL connection|unable to resolve host address|ERROR 5[0-9][0-9]" wget-ontology.log; then echo "Ontology download incomplete: see the lines above."; exit 1; fi'
+		    // What later stages read from skyhook.
+		    sh 'for f in go.json go.obo extensions/go-lego.owl extensions/go-amigo.owl; do if [ ! -s "./pub/contrib/goa/goex/current/ontology/$f" ]; then echo "Ontology download incomplete: $f is missing or empty."; exit 1; fi; done'
 
 		    // Copy to skyhook for record.
 		    withCredentials([file(credentialsId: 'skyhook-private-key', variable: 'SKYHOOK_IDENTITY'), string(credentialsId: 'skyhook-machine-private', variable: 'SKYHOOK_MACHINE')]) {
