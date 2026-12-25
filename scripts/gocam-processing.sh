@@ -70,6 +70,12 @@ chown -R jenkins:jenkins .
 su jenkins -c 'git config --global --add safe.directory /workspace/gocam-py'
 su jenkins -c 'uv sync --all-extras'
 
+# oaklib's ontology databases are large (ncbitaxon is 14 GB). Keep them
+# on the /tmp tmpfs rather than in the container's own layer. pystow
+# gunzips into $TMPDIR and renames into place, so the two must also be
+# on one filesystem.
+export PYSTOW_HOME=/tmp/pystow
+
 # Set up working directory structure.
 su jenkins -c '
     mkdir -p \
