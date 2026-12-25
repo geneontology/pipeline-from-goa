@@ -2,7 +2,7 @@
 #
 # Populate the GOEx mirror.
 #
-# Best-effort: mirrors a curated set of EBI GOEx subdirectories to
+# Mirrors a curated set of EBI GOEx subdirectories to
 # s3://go-mirror/goex/current/<subdir>/ and invalidates the
 # corresponding CloudFront paths so the new content is visible at
 # https://mirror.geneontology.io/goex/current/<subdir>/.
@@ -11,10 +11,9 @@
 #   gaf/, gpad/, gpi/                        (MOD-id-space artifacts)
 #   uniprot-centric/{gaf,gpad,gpi}/          (UniProt-id-space artifacts)
 #
-# This script is invoked from a stage that wraps it in try/catch in
-# the Jenkinsfile, so a failure here is non-fatal -- the rest of
-# the pipeline will fall back to whatever is currently in the
-# mirror from the last successful populate run.
+# A failure here fails the stage and the build: the stages that
+# follow read only the mirror, and would otherwise rebuild whatever
+# the last successful populate left there.
 #
 # Required env vars:
 #   JENKINS_UID, JENKINS_GID
@@ -32,9 +31,9 @@ EBI_BASE='https://ftp.ebi.ac.uk/pub/contrib/goa/goex/current'
 LOCAL_BASE='/tmp/goex-mirror-staging'
 S3_BASE='s3://go-mirror/goex/current'
 DOWNLOAD_ATTEMPTS=5
+DOWNLOAD_BACKOFF_SECONDS=60
 WGET_TRIES=10
 WGET_WAITRETRY_SECONDS=15
-DOWNLOAD_BACKOFF_SECONDS=60
 SANITY_MIN_CANONICAL_GAFS=100
 
 # Six EBI subdirectories to mirror, in walk order.

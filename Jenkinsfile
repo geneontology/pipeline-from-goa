@@ -286,33 +286,27 @@ pipeline {
 		    // current branch on GitHub.
 		    sh "mkdir -p ./scripts && curl -fsSL https://raw.githubusercontent.com/geneontology/pipeline-from-goa/${env.BRANCH_NAME}/scripts/populate-goex-mirror.sh -o ./scripts/populate-goex-mirror.sh"
 
-		    // Best-effort: if the populate fails (e.g. EBI
-		    // is down), log and continue. The Annotation
-		    // download stage that follows will use whatever
-		    // is currently in the mirror.
-		    try {
-			withCredentials([
-			    string(credentialsId: 'aws_go_access_key', variable: 'AWS_ACCESS_KEY_ID'),
-			    string(credentialsId: 'aws_go_secret_key', variable: 'AWS_SECRET_ACCESS_KEY')
-			]) {
-			    sh """
-				docker run --rm \\
-				  --init \\
-				  --mount type=tmpfs,destination=/tmp \\
-				  -u root:root \\
-				  -v "\$WORKSPACE":/workspace \\
-				  -e AWS_ACCESS_KEY_ID="\$AWS_ACCESS_KEY_ID" \\
-				  -e AWS_SECRET_ACCESS_KEY="\$AWS_SECRET_ACCESS_KEY" \\
-				  -e GOEX_MIRROR_CLOUDFRONT_DISTRIBUTION_ID="\$GOEX_MIRROR_CLOUDFRONT_DISTRIBUTION_ID" \\
-				  -e JENKINS_UID="\$JENKINS_UID" \\
-				  -e JENKINS_GID="\$JENKINS_GID" \\
-				  ubuntu:noble \\
-				  bash /workspace/scripts/populate-goex-mirror.sh
-			    """
-			}
-		    } catch (e) {
-			echo "Populate GOEx mirror stage failed: ${e.message}"
-			echo "Proceeding with whatever is currently in the mirror."
+		    // Not best-effort: the stages that follow read only the
+		    // mirror, so going on after a failed populate would
+		    // rebuild the previous download.
+		    withCredentials([
+			string(credentialsId: 'aws_go_access_key', variable: 'AWS_ACCESS_KEY_ID'),
+			string(credentialsId: 'aws_go_secret_key', variable: 'AWS_SECRET_ACCESS_KEY')
+		    ]) {
+			sh """
+			    docker run --rm \\
+			      --init \\
+			      --mount type=tmpfs,destination=/tmp \\
+			      -u root:root \\
+			      -v "\$WORKSPACE":/workspace \\
+			      -e AWS_ACCESS_KEY_ID="\$AWS_ACCESS_KEY_ID" \\
+			      -e AWS_SECRET_ACCESS_KEY="\$AWS_SECRET_ACCESS_KEY" \\
+			      -e GOEX_MIRROR_CLOUDFRONT_DISTRIBUTION_ID="\$GOEX_MIRROR_CLOUDFRONT_DISTRIBUTION_ID" \\
+			      -e JENKINS_UID="\$JENKINS_UID" \\
+			      -e JENKINS_GID="\$JENKINS_GID" \\
+			      ubuntu:noble \\
+			      bash /workspace/scripts/populate-goex-mirror.sh
+			"""
 		    }
 		}
 	    }
